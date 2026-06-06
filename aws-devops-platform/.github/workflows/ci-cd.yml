@@ -1,0 +1,73 @@
+name: ci-cd
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  AWS_REGION: us-east-1
+  ECR_API_REPOSITORY: devops-platform-api
+  ECR_WORKER_REPOSITORY: devops-platform-worker
+  ASG_NAME: devops-platform-dev
+  IMAGE_TAG: ${{ github.sha }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install API dependencies
+        run: pip install -r apps/api/requirements.txt
+      - name: Smoke import API
+        run: python -c "import sys; sys.path.append('apps/api'); import src.main"
+        env:
+          DATABASE_URL: postgresql+psycopg://platform:platform@localhost:5432/platform
+          REDIS_URL: redis://localhost:6379/0
+          S3_BUCKET: local-dev-bucket
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Login to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push API
+        run: |
+          docker build -t "$REGISTRY/$ECR_API_REPOSITORY:$IMAGE_TAG" apps/api
+          docker push "$REGISTRY/$ECR_API_REPOSITORY:$IMAGE_TAG"
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+      - name: Build and push worker
+        run: |
+          docker build -t "$REGISTRY/$ECR_WORKER_REPOSITORY:$IMAGE_TAG" apps/worker
+          docker push "$REGISTRY/$ECR_WORKER_REPOSITORY:$IMAGE_TAG"
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+      - name: Publish image tag parameter
+        run: |
+          aws ssm put-parameter \
+            --name "/devops-platform/dev/image_tag" \
+            --type String \
+            --value "$IMAGE_TAG" \
+            --overwrite
+      - name: Refresh EC2 fleet
+        run: |
+          aws autoscaling start-instance-refresh \
+            --auto-scaling-group-name "$ASG_NAME" \
+            --preferences '{"MinHealthyPercentage": 50, "InstanceWarmup": 120}'
+

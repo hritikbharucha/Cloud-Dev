@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AWS DevOps Platform</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main>
+      <section class="toolbar">
+        <div>
+          <h1>Job Operations</h1>
+          <p>Local dashboard for the API running at port 8000.</p>
+        </div>
+        <button id="refresh">Refresh</button>
+      </section>
+
+      <section class="panel">
+        <form id="job-form">
+          <input id="filename" name="filename" placeholder="filename.txt" required />
+          <select id="operation" name="operation">
+            <option value="checksum">checksum</option>
+            <option value="uppercase">uppercase</option>
+            <option value="reverse">reverse</option>
+          </select>
+          <button type="submit">Create Job</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>File</th>
+              <th>Operation</th>
+              <th>Status</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody id="jobs"></tbody>
+        </table>
+      </section>
+    </main>
+    <script src="./script.js"></script>
+  </body>
+</html>
+

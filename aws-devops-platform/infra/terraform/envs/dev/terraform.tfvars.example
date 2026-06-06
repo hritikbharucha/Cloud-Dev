@@ -1,0 +1,6 @@
+availability_zones = ["us-east-1a", "us-east-1b"]
+public_subnets     = ["10.40.0.0/24", "10.40.1.0/24"]
+private_subnets    = ["10.40.10.0/24", "10.40.11.0/24"]
+db_password        = "replace-with-a-real-secret"
+artifact_bucket    = "replace-with-globally-unique-bucket-name"
+
